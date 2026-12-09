@@ -696,7 +696,7 @@ export const register: Register = on => {
       <Box flexDirection="row" backgroundColor={C.bg} minHeight={fullRows} overflow="hidden">
         {Svg ? (
           <Box width={12} flexShrink={0} overflow="hidden">
-            <Svg source={byteRain(110, 1300, 3, 0.22, C.bg, true, 12)} alt="" width={110} height={1300} />
+            <Svg source={byteRain(110, 1300, 3, 0.22, C.bg, true, 12, 2.2)} alt="" width={110} height={1300} />
           </Box>
         ) : null}
         <Box flexDirection="column" paddingX={1} paddingY={1} gap={1} flexGrow={1} flexShrink={1}>
@@ -721,7 +721,7 @@ export const register: Register = on => {
         </Box>
         {Svg ? (
           <Box width={12} flexShrink={0} overflow="hidden">
-            <Svg source={byteRain(110, 1300, 3, 0.3, C.bg, true, 12)} alt="" width={110} height={1300} />
+            <Svg source={byteRain(110, 1300, 3, 0.3, C.bg, true, 12, 2.2)} alt="" width={110} height={1300} />
           </Box>
         ) : null}
       </Box>

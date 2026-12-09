@@ -97,7 +97,7 @@ export const ticker = (text: string) => {
 // falling hex: every drop is a byte, two hex digits side by side, in
 // columns spread across the whole width. One <text> per column (an x and y
 // for every glyph) keeps the SVG small and the columns straight.
-export const byteRain = (width: number, height: number, columns: number, opacity: number, bg: string, fade: boolean, size = 9) => {
+export const byteRain = (width: number, height: number, columns: number, opacity: number, bg: string, fade: boolean, size = 9, slow = 1) => {
   const HEX = '0123456789ABCDEF'
   const step = Math.round(size * 1.7)
   const n = Math.ceil(height / step) + 1
@@ -115,7 +115,7 @@ export const byteRain = (width: number, height: number, columns: number, opacity
       xs.push(x, x + pair)
       ys.push(i * step, i * step)
     }
-    g += `<text x="${xs.join(' ')}" y="${ys.join(' ')}" class="h${ci % 4 === 1 ? ' hi' : ''}" style="animation-duration:${8 + ((ci * 37) % 9)}s">${chars}</text>`
+    g += `<text x="${xs.join(' ')}" y="${ys.join(' ')}" class="h${ci % 4 === 1 ? ' hi' : ''}" style="animation-duration:${((8 + ((ci * 37) % 9)) * slow).toFixed(1)}s">${chars}</text>`
   }
   const fadeRect = fade
     ? `<defs><linearGradient id="fd" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${bg}"/><stop offset=".25" stop-color="${bg}" stop-opacity="0"/><stop offset=".75" stop-color="${bg}" stop-opacity="0"/><stop offset="1" stop-color="${bg}"/></linearGradient></defs><rect width="${width}" height="${height}" fill="url(#fd)"/>`
