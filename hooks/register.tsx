@@ -694,6 +694,11 @@ export const register: Register = on => {
 
     return (
       <Box flexDirection="row" backgroundColor={C.bg} minHeight={fullRows} overflow="hidden">
+        {Svg ? (
+          <Box width={12} flexShrink={0} overflow="hidden">
+            <Svg source={byteRain(110, 1300, 3, 0.22, C.bg, true, 12)} alt="" width={110} height={1300} />
+          </Box>
+        ) : null}
         <Box flexDirection="column" paddingX={1} paddingY={1} gap={1} flexGrow={1} flexShrink={1}>
           <Box flexDirection="row" gap={1} alignItems="center">
             {Svg ? <Svg source={eye(waiting.length, waiting.some(s => s.state === 'stuck'))} alt={`${waiting.length} sessions need you`} width={52} height={52} /> : null}
@@ -715,8 +720,8 @@ export const register: Register = on => {
           ))}
         </Box>
         {Svg ? (
-          <Box width={6} flexShrink={0} overflow="hidden">
-            <Svg source={byteRain(60, 1300, 2, 0.35, C.bg, true, 12)} alt="" width={60} height={1300} />
+          <Box width={12} flexShrink={0} overflow="hidden">
+            <Svg source={byteRain(110, 1300, 3, 0.3, C.bg, true, 12)} alt="" width={110} height={1300} />
           </Box>
         ) : null}
       </Box>
@@ -817,7 +822,7 @@ export const register: Register = on => {
             <Button key="deferred" label={`⧗ Deferred ${nDef}`} onPress={() => openDetail($, 'deferred', 'Deferred')} />
           </Box>
         </Box>
-        {Svg ? <Box width={5} flexShrink={0}><Svg source={byteRain(54, 170, 2, 0.3, C.card, true, 10)} alt="" width={54} height={170} /></Box> : null}
+        {Svg ? <Box width={10} flexShrink={0} overflow="hidden"><Svg source={byteRain(84, 170, 3, 0.3, C.card, true, 10)} alt="" width={84} height={170} /></Box> : null}
       </Box>
     )
   })
