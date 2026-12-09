@@ -120,19 +120,20 @@ export const byteRain = (width: number, height: number, columns: number, opacity
   const fadeRect = fade
     ? `<defs><linearGradient id="fd" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${bg}"/><stop offset=".25" stop-color="${bg}" stop-opacity="0"/><stop offset=".75" stop-color="${bg}" stop-opacity="0"/><stop offset="1" stop-color="${bg}"/></linearGradient></defs><rect width="${width}" height="${height}" fill="url(#fd)"/>`
     : ''
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMinYMin slice"><style>@keyframes d{from{transform:translateY(-${span}px)}to{transform:translateY(0)}} .h{font:600 ${size}px ui-monospace,monospace;fill:${C.cyan};opacity:${opacity};animation:d 10s linear infinite;will-change:transform} .hi{fill:#fff;opacity:${Math.min(1, opacity * 2)}}</style>${g}${fadeRect}</svg>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMinYMin slice"><style>@keyframes d{from{transform:translateY(-${span}px)}to{transform:translateY(0)}} .h{font:600 ${size}px ui-monospace,monospace;fill:${C.cyan};opacity:${opacity};animation:d 10s linear infinite;will-change:transform} .hi{fill:#fff;opacity:${Math.min(1, opacity * 1.6)}}</style>${g}${fadeRect}</svg>`
 }
 
-// the band's progress meter: done stages filled, the waiting one blinks
-export const meter = (done: number, total: number, label: string, waiting: boolean) => {
+// the band's progress meter: done stages filled, the waiting one blinks.
+// The label is drawn as text beside it, not in here.
+export const meter = (done: number, total: number, waiting: boolean) => {
   let segs = ''
-  const w = Math.max(14, Math.min(54, Math.floor(300 / Math.max(1, total)) - 6)), gap = 6
+  const w = Math.max(14, Math.min(40, Math.floor(260 / Math.max(1, total)) - 5)), gap = 5
   for (let i = 0; i < total; i++) {
-    const x = 150 + i * (w + gap)
+    const x = 2 + i * (w + gap)
     const isDone = i < done, isNow = i === done
-    segs += `<rect x="${x}" y="7" width="${w}" height="12" fill="${isDone ? C.cyan : 'none'}" stroke="${isNow && waiting ? C.pink : isDone ? C.cyan : C.line}" stroke-width="1.2" ${isNow && waiting ? 'class="now"' : ''} ${isDone ? 'filter="url(#g)"' : ''}/>`
-    if (isDone) segs += `<rect x="${x}" y="7" width="${w}" height="12" fill="${C.cyan}"/>`
+    segs += `<rect x="${x}" y="5" width="${w}" height="10" fill="${isDone ? C.cyan : 'none'}" stroke="${isNow && waiting ? C.pink : isDone ? C.cyan : C.line}" stroke-width="1.2" ${isNow && waiting ? 'class="now"' : ''} ${isDone ? 'filter="url(#g)"' : ''}/>`
+    if (isDone) segs += `<rect x="${x}" y="5" width="${w}" height="10" fill="${C.cyan}"/>`
   }
-  const end = 150 + total * (w + gap)
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${end + 50}" height="26" viewBox="0 0 ${end + 50} 26"><style>@keyframes bl{50%{opacity:.15}} .now{animation:bl .9s steps(2) infinite} .t{font:600 11px ui-monospace,monospace;letter-spacing:2px;fill:${C.yellow}}</style><defs>${GLOW}</defs><text class="t" x="0" y="17">${esc(label.toUpperCase().slice(0, 18))}</text>${segs}<text class="t" x="${end + 4}" y="17" style="fill:${C.pink}">${total ? Math.round((done / total) * 100) : 0}%</text></svg>`
+  const end = 2 + total * (w + gap)
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${end + 40}" height="20" viewBox="0 0 ${end + 40} 20"><style>@keyframes bl{50%{opacity:.15}} .now{animation:bl .9s steps(2) infinite} .t{font:600 11px ui-monospace,monospace;letter-spacing:1px;fill:${C.pink}}</style><defs>${GLOW}</defs>${segs}<text class="t" x="${end + 4}" y="14">${total ? Math.round((done / total) * 100) : 0}%</text></svg>`
 }

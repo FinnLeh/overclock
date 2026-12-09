@@ -21,7 +21,9 @@ type $ = EngineInterface
 const PLUGIN = 'switchboard'
 const PANE = 'switchboard'
 const DETAIL = 'switchboard-detail'
-const HIT_ROWS = 60 // the click layer: taller than any card, clipped to it
+// Cards and the band expand and collapse by their own ▸/▾ buttons. (A
+// whole-card click layer swallowed the buttons' clicks; hooks/hit.tsx is
+// kept for when that can be done safely.)
 const NEW_MS = 3 * 60_000 // "just arrived" for this long
 
 const openRow = atom({ plugin: 'switchboard', key: 'openRow' } as const, null as string | null)
@@ -189,6 +191,42 @@ async function writeWiki($: $, repo: string | null) {
   }
 }
 
+// The desktop app knows this session's sidebar title and a link that opens
+// it; ask through its own session tool. Absent outside the app: no harm.
+async function appInfo($: $): Promise<{ title?: string; link?: string; appId?: string }> {
+  try {
+    const r = (await $.tool.call({ tool: 'mcp__ccd_session_mgmt__get_session', session_id: 'self' } as never)) as { text?: string; result?: unknown }
+    const raw = typeof r.text === 'string' ? r.text : typeof r.result === 'string' ? r.result : JSON.stringify(r.result ?? {})
+    const j = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1)) as { title?: string; link?: string; sessionId?: string }
+    return { title: str(j.title), link: str(j.link), appId: str(j.sessionId) }
+  } catch {
+    return {}
+  }
+}
+
+// The app's own list of sessions carries each one's sidebar title, folder and
+// a link that opens it. Match them to Switchboard's records by folder (the
+// most recently active one when several share a folder) and fill in what's
+// missing. Runs from whichever session has the pane open.
+async function fillFromApp($: $) {
+  let rows: { sessionId?: string; title?: string; cwd?: string; link?: string }[] = []
+  try {
+    const r = (await $.tool.call({ tool: 'mcp__ccd_session_mgmt__list_sessions', limit: 50 } as never)) as { text?: string; result?: unknown }
+    const raw = typeof r.text === 'string' ? r.text : typeof r.result === 'string' ? r.result : JSON.stringify(r.result ?? [])
+    rows = JSON.parse(raw.slice(raw.indexOf('['), raw.lastIndexOf(']') + 1))
+  } catch {
+    return
+  }
+  const ss = await sessions($)
+  for (const row of rows) {
+    if (!row.cwd || !row.sessionId) continue
+    const mine = ss.filter(x => x.cwd === row.cwd && !x.archived).sort((a, b) => b.lastActive - a.lastActive)[0]
+    if (mine && (mine.appId !== row.sessionId || mine.title !== row.title)) {
+      await patchSession($, mine.id, x => ({ ...x, appId: row.sessionId, link: row.link ?? x.link, title: str(row.title) ?? x.title }))
+    }
+  }
+}
+
 function touch($: $) {
   return update($, tick, n => n + 1)
 }
@@ -203,8 +241,19 @@ async function setIdle($: $, id: string, on: boolean) {
   await touch($)
 }
 
-function goTo($: $, s: Session) {
-  return $.ui.toast(`Switch to the session for "${s.brief?.headline ?? s.branch ?? 'this work'}"${s.branch ? ` (branch ${s.branch})` : ''} in the sidebar`)
+// Opening another session: the app lets a session show any other session
+// in split view beside it (it may ask you first). Switching outright is
+// only allowed for sessions this one started, so split view it is.
+async function goTo($: $, s: Session, me: string) {
+  if (s.id === me) return $.ui.toast('That\'s this session.')
+  if (!s.appId) return $.ui.toast(`Can't find "${s.title ?? s.brief?.headline ?? 'that session'}" in the app yet; open it from the sidebar.`)
+  try {
+    const r = (await $.tool.call({ tool: 'mcp__ccd_window__open_session_in', session_id: s.appId, target: 'split' } as never)) as { text?: string; deny?: string }
+    if (r.deny) $.ui.toast(`The app refused: ${r.deny}`)
+    else if (r.text && /refus|can.t|cannot|not /i.test(r.text)) $.ui.toast(r.text.slice(0, 200))
+  } catch (err) {
+    $.ui.toast(`Couldn't open it: ${String(err).slice(0, 160)}`)
+  }
 }
 
 export const register: Register = on => {
@@ -235,6 +284,7 @@ export const register: Register = on => {
       id: me, cwd, repo: repo?.root ?? null, branch, project, lastActive: now, ended: false, archived: false,
     } as Session)
     memory = await projectMemory($, (await getSession($, me))!)
+    void appInfo($).then(info => (info.title || info.link ? patchSession($, me, x => ({ ...x, ...info })) : undefined))
 
     for (const t of TOOLS) toolNames.set((await $.tool.register(t)).tool, t.name)
     const cmds = [
@@ -251,9 +301,12 @@ export const register: Register = on => {
     void $.ui.open({ id: PANE, title: 'Sessions' })
 
     // redraw when any session's record changes (and once a minute, for ages)
+    let polls = 0
+    void fillFromApp($)
     $.clock.every(2500, async () => {
+      if (++polls % 8 === 0) await fillFromApp($) // every 20 s
       const ss = await sessions($)
-      const sig = JSON.stringify(ss.map(s => [s.id, s.state, s.reason, s.since, s.brief, s.pr?.status, s.project, s.archived, s.dismissed])) + Math.floor(Date.now() / 60_000)
+      const sig = JSON.stringify(ss.map(s => [s.id, s.state, s.reason, s.since, s.brief, s.pr?.status, s.project, s.archived, s.dismissed, s.title, s.appId])) + Math.floor(Date.now() / 60_000)
       if (sig !== signature) {
         signature = sig
         await touch($)
@@ -288,8 +341,10 @@ export const register: Register = on => {
       if (s) {
         const b = s.brief
         $.ui.status(`${s.state === 'need' || s.state === 'stuck' ? '◆ INPUT · ' : ''}${s.project ? ((await getProject($, s.project))?.name ?? '') + ' › ' : ''}${s.pr?.id ?? s.branch ?? ''}${b?.stage ? ' › ' + b.stage : ''}`)
-        // PR status and the wiki, in the background
+        // the sidebar title, PR status and the wiki, in the background
         void (async () => {
+          const info = await appInfo($)
+          if (info.title || info.link) await patchSession($, me, x => ({ ...x, ...info }))
           if (s.branch && s.repo) {
             const remote = (await $.session.repo())?.remote ?? null
             const pr = await prFor($, s.cwd, s.branch, providerOf(remote))
@@ -481,7 +536,6 @@ export const register: Register = on => {
     const els = $.ui.resolve(e)
     const { Box, Text, Button } = els
     const Svg = 'Svg' in els ? els.Svg : undefined
-    const Client = 'Client' in els ? els.Client : undefined
     const open = await read($, openRow)
     const isTickerHidden = await read($, tickerHidden)
     const fullRows = Math.max(10, e.props.scroll?.bodyRows ?? e.viewport?.rows ?? 40)
@@ -511,7 +565,7 @@ export const register: Register = on => {
       const look = lookOf(s)
       const col = colorOf(look)
       const p = s.project ? ps.get(s.project) : undefined
-      const headline = s.brief?.headline ?? (s.branch ? `Branch ${s.branch}` : `Session in ${s.cwd.split('/').filter(Boolean).pop() ?? s.cwd}`)
+      const headline = s.brief?.headline ?? s.title ?? (s.branch ? `Branch ${s.branch}` : `Session in ${s.cwd.split('/').filter(Boolean).pop() ?? s.cwd}`)
       const toggle = () => update($, openRow, cur => (cur === s.id ? null : s.id))
       const stateMs = now - s.since
       const sub =
@@ -529,6 +583,7 @@ export const register: Register = on => {
         ...(p?.note ? [['PROJECT', p.note] as [string, string]] : []),
       ]
 
+
       return (
         <Box
           key={`card-${s.id}`}
@@ -540,23 +595,24 @@ export const register: Register = on => {
           hover={{ borderColor: col, backgroundColor: C.cardOpen }}
           overflow="hidden"
         >
-          {Client ? (
-            <Box position="absolute" top={0} left={0} right={0} height={HIT_ROWS}>
-              <Client key={`hit-${s.id}`} module="./hit.tsx" props={{ kind: 'card', id: s.id }} width="100%" height={HIT_ROWS} />
-            </Box>
-          ) : null}
           <Box flexDirection="row" gap={1} alignItems="flex-start">
             <Box width={2}>{Svg ? <Svg source={IND[look]} alt={look} width={16} height={16} /> : <Text color={col}>■</Text>}</Box>
             <Box flexDirection="column" flexGrow={1} flexShrink={1}>
-              <Button key={`go-name-${s.id}`} plain label={`${p ? p.name + ' / ' : ''}${headline}`} onPress={() => goTo($, s)}>
-                {p ? <Text color={C.muted}>{p.name} / </Text> : ''}
-                <Text color={C.text} weight="semibold" hover={{ underline: true, color: col }}>{headline}{s.id === me ? ' · this one' : ' ↗'}</Text>
-              </Button>
+              <Box alignSelf="flex-start">
+                <Button key={`go-name-${s.id}`} plain label={`${p ? p.name + ' / ' : ''}${headline}`} onPress={() => goTo($, s, me)}>
+                  {p ? <Text color={C.muted}>{p.name} / </Text> : ''}
+                  <Text color={C.text} weight="semibold" hover={{ underline: true, color: col }}>{headline}{s.id === me ? ' · this one' : ' ↗'}</Text>
+                </Button>
+              </Box>
+              {s.title && s.title !== headline ? <Text size="caption" color={C.muted}>{s.title}</Text> : null}
               <Button key={`exp-${s.id}`} plain label={sub} onPress={toggle}>
                 <Text size="footnote" color={look === 'stuck' ? C.red : look === 'need' ? C.pink : C.muted}>{sub}</Text>
               </Button>
             </Box>
             <Box flexDirection="column" alignItems="flex-end">
+              <Button key={`chev-${s.id}`} plain label={isOpen ? '▾ collapse' : '▸ expand'} onPress={toggle}>
+                <Text mono color={isOpen ? col : C.muted} hover={{ color: col }}>{isOpen ? '▾' : '▸'}</Text>
+              </Button>
               {isNew && Svg ? <Svg source={arrival()} alt="new" width={40} height={16} /> : null}
               <Button key={`exp-meta-${s.id}`} plain label={`${s.pr?.id ?? ''} ${ageText(stateMs)}`} onPress={toggle}>
                 <Text mono size="caption" color={C.muted}>{s.pr?.id ?? (s.branch ?? '').slice(0, 14)}</Text>
@@ -580,7 +636,7 @@ export const register: Register = on => {
                 </Box>
               ))}
               <Box flexDirection="row" gap={1} marginTop={1}>
-                <Button key={`go-${s.id}`} variant="primary" label="↗ Open session" onPress={() => goTo($, s)} />
+                {s.id !== me ? <Button key={`go-${s.id}`} variant="primary" label="↗ Open beside this" onPress={() => goTo($, s, me)} /> : null}
                 {look !== 'idle' ? (
                   <Button key={`idle-${s.id}`} label="◌ Set idle" onPress={() => setIdle($, s.id, true)} />
                 ) : s.dismissed ? (
@@ -603,7 +659,7 @@ export const register: Register = on => {
       <Box flexDirection="column" backgroundColor={C.bg} minHeight={fullRows} overflow="hidden">
         {Svg ? (
           <Box position="absolute" top={0} left={0} right={0} height={Math.max(fullRows, 80)}>
-            <Svg source={byteRain(2400, 1300, 22, 0.13, C.bg, false, 14)} alt="" height={1300} />
+            <Svg source={byteRain(2400, 1300, 22, 0.055, C.bg, false, 14)} alt="" height={1300} />
           </Box>
         ) : null}
         <Box flexDirection="column" paddingX={1} paddingY={1} gap={1}>
@@ -660,7 +716,6 @@ export const register: Register = on => {
     const els = $.ui.resolve(e)
     const { Box, Text, Button } = els
     const Svg = 'Svg' in els ? els.Svg : undefined
-    const Client = 'Client' in els ? els.Client : undefined
     const hidden = await read($, bandHidden)
     const look = lookOf(s)
     const col = colorOf(look)
@@ -670,17 +725,10 @@ export const register: Register = on => {
     const nDef = fs.filter(f => sameWork(f, s) && !f.resolved).length
     const where = `${p ? p.name.toUpperCase() + ' / ' : ''}${s.pr?.id ?? s.branch ?? ''}`
 
-    const hit = (key: string) =>
-      Client ? (
-        <Box position="absolute" top={0} left={0} right={0} height={HIT_ROWS}>
-          <Client key={key} module="./hit.tsx" props={{ kind: 'band' }} width="100%" height={HIT_ROWS} />
-        </Box>
-      ) : null
 
     if (hidden) {
       return (
         <Box flexDirection="row" gap={1} alignItems="center" borderStyle="round" borderColor={C.line} backgroundColor={C.card} paddingX={1} overflow="hidden">
-          {hit('hit-band-min')}
           {Svg ? <Svg source={IND[look]} alt={look} width={16} height={16} /> : <Text color={col}>◆</Text>}
           <Box flexGrow={1}>
             <Text>
@@ -696,16 +744,24 @@ export const register: Register = on => {
 
     return (
       <Box flexDirection="row" borderStyle="round" borderColor={b.waiting ? col : C.line} backgroundColor={C.card} paddingX={1} gap={1} overflow="hidden">
-        {hit('hit-band')}
         <Box flexDirection="column" flexGrow={1} flexShrink={1}>
           <Box flexDirection="row" justifyContent="space-between" alignItems="center">
             <Text mono size="caption" color={C.muted}>{where}{s.pr ? ` · ${s.pr.status.toUpperCase()}` : ''}</Text>
             <Button key="collapse" plain label="▾" onPress={() => update($, bandHidden, () => true)} />
           </Box>
           <Text color={C.text} weight="semibold" size="heading">{b.headline}</Text>
-          {Svg && b.stageTotal ? (
-            <Svg source={meter(Math.min(b.stageDone ?? 0, b.stageTotal), b.stageTotal, b.stage ?? 'progress', !!b.waiting)} alt={b.stage ?? 'progress'} height={26} />
-          ) : b.stage ? <Text mono size="caption" color={C.yellow}>{b.stage.toUpperCase()}</Text> : null}
+          {b.stage || b.stageTotal ? (
+            <Box flexDirection="row" gap={1} alignItems="center" justifyContent="flex-start">
+              {Svg && b.stageTotal ? (
+                <Box flexShrink={0}><Svg source={meter(Math.min(b.stageDone ?? 0, b.stageTotal), b.stageTotal, !!b.waiting)} alt={`${b.stageDone ?? 0} of ${b.stageTotal}`} height={20} /></Box>
+              ) : null}
+              {b.stage ? (
+                <Box flexShrink={1} flexGrow={1} minWidth={0}>
+                  <Text mono size="caption" color={C.yellow} wrap="truncate-end">{b.stage.toUpperCase()}</Text>
+                </Box>
+              ) : null}
+            </Box>
+          ) : null}
           {b.waiting ? (
             <Text>
               <Text mono size="caption" color={col}>INPUT ▸ </Text>

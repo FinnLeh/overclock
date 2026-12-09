@@ -34,6 +34,9 @@ export type Session = {
   ended?: boolean
   archived?: boolean
   dismissed?: boolean // set idle by the user
+  title?: string // the session's name in the app's sidebar
+  link?: string // a claude:// link that opens the session in the app
+  appId?: string // the app's id for the session (local_…)
 }
 
 export type Project = {
