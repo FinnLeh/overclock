@@ -1,0 +1,11 @@
+{
+  "name": "switchboard",
+  "owner": { "name": "Switchboard" },
+  "plugins": [
+    {
+      "name": "switchboard",
+      "source": "./",
+      "description": "Keeps track of parallel Claude Code sessions: a triage pane, a per-session brief, and a shared memory of decisions and deferred work."
+    }
+  ]
+}

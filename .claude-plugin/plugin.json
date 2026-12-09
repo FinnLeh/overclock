@@ -1,0 +1,7 @@
+{
+  "name": "switchboard",
+  "version": "0.1.0",
+  "description": "Keeps track of parallel Claude Code sessions: a triage pane, a per-session brief, and a shared memory of decisions and deferred work.",
+  "license": "MIT",
+  "types": "./types/index.d.ts"
+}
