@@ -3,7 +3,7 @@
 Keeps track of the Claude Code sessions you run in parallel. Built for the Claude Code desktop app.
 
 - **A triage pane of every session.** Sessions are grouped into *needs you*, *running* and *idle*, each with a live headline of what it's doing. The ones that need you come first, with the reason. Click a session's name to open it beside the current one; ▸ shows its brief.
-- **A brief in every session.** A band above the prompt shows where this session stands and what it's waiting on you for, with the options when there's a choice to make. ▾ folds it to one line.
+- **A brief in every session.** The Synapse band above the prompt shows where this session stands and what it's waiting on you for, with the options when there's a choice to make. ▾ folds it to one line.
 - **A memory that outlives sessions.** Claude records decisions ("why did we pick A over B?") and deferred work ("what did we postpone, and where to?") per project. Any session can recall them, and new sessions start with them.
 - **Projects** group the PRs of a larger story, even one that only exists in your head.
 - **Cleanup:** sessions untouched for 3 days flatline and leave the board. Decisions are kept.

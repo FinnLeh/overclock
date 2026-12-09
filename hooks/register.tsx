@@ -591,7 +591,7 @@ export const register: Register = on => {
 
     const oldest = waiting[0]
     const tickerText =
-      `▲ ${running.length} running   ◆ ${waiting.length} waiting on you   ` +
+      `◆ ${running.length} running   ◆ ${waiting.length} waiting on you   ` +
       (oldest ? `◆ oldest wait ${ageText(now - oldest.since)} (${oldest.brief?.headline ?? oldest.branch ?? 'session'})   ` : '') +
       [...ps.values()].filter(p => p.total).map(p => `◆ ${p.name} ${p.done ?? 0}/${p.total}   `).join('') +
       `◆ ${today} decision${today === 1 ? '' : 's'} logged today   ` +
@@ -769,7 +769,8 @@ export const register: Register = on => {
           {Svg ? <Svg source={IND[look]} alt={look} width={16} height={16} /> : <Text color={col}>◆</Text>}
           <Box flexGrow={1}>
             <Text>
-              <Text mono size="caption" color={C.muted}>{where} · </Text>
+              <Text mono size="caption" color={C.cyan}>SYNAPSE </Text>
+              <Text mono size="caption" color={C.muted}>{where ? `${where} · ` : '· '}</Text>
               <Text color={C.text}>{b.headline}</Text>
               {b.waiting ? <Text size="footnote" color={col}>  · input needed</Text> : null}
             </Text>
@@ -783,7 +784,7 @@ export const register: Register = on => {
       <Box flexDirection="row" borderStyle="round" borderColor={b.waiting ? col : C.line} backgroundColor={C.card} paddingX={1} gap={1} overflow="hidden">
         <Box flexDirection="column" flexGrow={1} flexShrink={1}>
           <Box flexDirection="row" justifyContent="space-between" alignItems="center">
-            <Text mono size="caption" color={C.muted}>{where}{s.pr ? ` · ${s.pr.status.toUpperCase()}` : ''}</Text>
+            <Text mono size="caption" color={C.muted}><Text mono size="caption" color={C.cyan}>SYNAPSE</Text>{where ? ` · ${where}` : ''}{s.pr ? ` · ${s.pr.status.toUpperCase()}` : ''}</Text>
             <Button key="collapse" plain label="▾" onPress={() => update($, bandHidden, () => true)} />
           </Box>
           <Text color={C.text} weight="semibold" size="heading">{b.headline}</Text>
