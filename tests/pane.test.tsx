@@ -9,7 +9,7 @@ const S = {
 test('the pane expands a card with its ▸ button', async ($, on) => {
   const mem: Record<string, unknown> = { 's:abc': S, schema: 1 }
   on('store.get', (_, e) => ({ value: mem[e.key] }))
-  on('store.set', (_, e) => { mem[e.key] = e.value; return {} })
+  on('store.set', (_, e) => { mem[e.key] = e.value; return { value: undefined } })
   on('store.keys', () => ({ value: Object.keys(mem) }))
 
   const ui = await $.ui.mount({

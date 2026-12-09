@@ -693,13 +693,8 @@ export const register: Register = on => {
     ]
 
     return (
-      <Box flexDirection="column" backgroundColor={C.bg} minHeight={fullRows} overflow="hidden">
-        {Svg ? (
-          <Box position="absolute" top={0} left={0} right={0} height={Math.max(fullRows, 80)}>
-            <Svg source={byteRain(2400, 1300, 22, 0.055, C.bg, false, 14)} alt="" height={1300} />
-          </Box>
-        ) : null}
-        <Box flexDirection="column" paddingX={1} paddingY={1} gap={1}>
+      <Box flexDirection="row" backgroundColor={C.bg} minHeight={fullRows} overflow="hidden">
+        <Box flexDirection="column" paddingX={1} paddingY={1} gap={1} flexGrow={1} flexShrink={1}>
           <Box flexDirection="row" gap={1} alignItems="center">
             {Svg ? <Svg source={eye(waiting.length, waiting.some(s => s.state === 'stuck'))} alt={`${waiting.length} sessions need you`} width={52} height={52} /> : null}
             <Box flexDirection="column" flexGrow={1}>
@@ -719,6 +714,11 @@ export const register: Register = on => {
             </Box>
           ))}
         </Box>
+        {Svg ? (
+          <Box width={6} flexShrink={0} overflow="hidden">
+            <Svg source={byteRain(60, 1300, 2, 0.35, C.bg, true, 12)} alt="" width={60} height={1300} />
+          </Box>
+        ) : null}
       </Box>
     )
   })
