@@ -591,11 +591,11 @@ export const register: Register = on => {
 
     const oldest = waiting[0]
     const tickerText =
-      `◆ ${running.length} running   ◆ ${waiting.length} waiting on you   ` +
-      (oldest ? `◆ oldest wait ${ageText(now - oldest.since)} (${oldest.brief?.headline ?? oldest.branch ?? 'session'})   ` : '') +
-      [...ps.values()].filter(p => p.total).map(p => `◆ ${p.name} ${p.done ?? 0}/${p.total}   `).join('') +
-      `◆ ${today} decision${today === 1 ? '' : 's'} logged today   ` +
-      (nextOut ? `◆ next flatline in ${leftText(staleMs - (now - nextOut.lastActive))}   ` : '')
+    `◆ ${running.length} running   ◆ ${waiting.length} waiting on you ` +
+      (oldest ? `◆ oldest wait ${ageText(now - oldest.since)} (${oldest.brief?.headline ?? oldest.branch ?? 'session'}) ` : '') +
+      [...ps.values()].filter(p => p.total).map(p => `◆ ${p.name} ${p.done ?? 0}/${p.total} `).join('') +
+    `◆ ${today} decision${today === 1 ? '' : 's'} logged today ` +
+      (nextOut ? `◆ next flatline in ${leftText(staleMs - (now - nextOut.lastActive))} ` : '')
 
     const card = (s: Session) => {
       const isOpen = open === s.id
