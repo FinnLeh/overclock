@@ -1,6 +1,6 @@
-# Switchboard store format (schema 1)
+# Overclock store format (schema 1)
 
-Switchboard keeps everything in its plugin store: one JSON file under the Claude Code configuration folder, shared by every session on the machine and written under a lock. Each key holds one record. Other tools (a terminal viewer, a desktop app) can read the file directly. Treat it as read-only from outside, since Switchboard rewrites it.
+Overclock keeps everything in its plugin store: one JSON file under the Claude Code configuration folder, shared by every session on the machine and written under a lock. Each key holds one record. Other tools (a terminal viewer, a desktop app) can read the file directly. Treat it as read-only from outside, since Overclock rewrites it.
 
 | Key | Record |
 |---|---|

@@ -1,4 +1,4 @@
-# Switchboard
+# Overclock
 
 Keeps track of the Claude Code sessions you run in parallel. Built for the Claude Code desktop app.
 
@@ -13,8 +13,8 @@ Keeps track of the Claude Code sessions you run in parallel. Built for the Claud
 ## Install
 
 ```
-/plugin marketplace add FinnLeh/switchboard
-/plugin install switchboard
+/plugin marketplace add FinnLeh/overclock
+/plugin install overclock
 ```
 
 Pull request status uses the CLI you're already signed in to: `az` (with the `azure-devops` extension) for Azure DevOps, or `gh` for GitHub. Without either, sessions show their branch instead.

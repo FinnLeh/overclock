@@ -1,4 +1,4 @@
-// Switchboard: keeps track of parallel Claude Code sessions.
+// Overclock: keeps track of parallel Claude Code sessions.
 //   - every session registers itself and keeps its state current (hooks)
 //   - Claude writes a short brief at the end of each turn, and records
 //     decisions and deferred work (tools)
@@ -18,19 +18,19 @@ import type { Brief, Decision, Deferred, Project, Session } from './store'
 
 type $ = EngineInterface
 
-const PLUGIN = 'switchboard'
-const PANE = 'switchboard'
-const DETAIL = 'switchboard-detail'
+const PLUGIN = 'overclock'
+const PANE = 'overclock'
+const DETAIL = 'overclock-detail'
 // Cards and the band expand and collapse by their own ▸/▾ buttons. (A
 // whole-card click layer swallowed the buttons' clicks; hooks/hit.tsx is
 // kept for when that can be done safely.)
 const NEW_MS = 3 * 60_000 // "just arrived" for this long
 
-const openRow = atom({ plugin: 'switchboard', key: 'openRow' } as const, null as string | null)
-const bandHidden = atom({ plugin: 'switchboard', key: 'bandHidden' } as const, false)
-const tickerHidden = atom({ plugin: 'switchboard', key: 'tickerHidden' } as const, false)
-const tick = atom({ plugin: 'switchboard', key: 'tick' } as const, 0)
-const detail = atom({ plugin: 'switchboard', key: 'detail' } as const, 'catchup' as string)
+const openRow = atom({ plugin: 'overclock', key: 'openRow' } as const, null as string | null)
+const bandHidden = atom({ plugin: 'overclock', key: 'bandHidden' } as const, false)
+const tickerHidden = atom({ plugin: 'overclock', key: 'tickerHidden' } as const, false)
+const tick = atom({ plugin: 'overclock', key: 'tick' } as const, 0)
+const detail = atom({ plugin: 'overclock', key: 'detail' } as const, 'catchup' as string)
 
 // ── small helpers ─────────────────────────────────────────────────────────
 const ageText = (ms: number) => {
@@ -52,8 +52,8 @@ const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : u
 const day = (t: number) => new Date(t).toISOString().slice(0, 10)
 
 // ── what Claude is told ───────────────────────────────────────────────────
-const GUIDE = `# Switchboard (session tracker)
-The user runs several Claude Code sessions in parallel and keeps track of them with the Switchboard tools. Keep its record accurate; it is how the user finds their way back into this session.
+const GUIDE = `# Overclock (session tracker)
+The user runs several Claude Code sessions in parallel and keeps track of them with the Overclock tools. Keep its record accurate; it is how the user finds their way back into this session.
 
 - At the end of EVERY turn, as your last tool call before your final reply, call \`brief\`: a short headline of what this session is doing now (no project name in it), the stage, and in \`waiting\` what the user should do next: answer a question, make a choice, review a result, test something. A finished turn almost always leaves the user something to do. When you ask them to choose, put each option in \`options\` with its trade-off. Set \`stuck\` when you cannot go on without them. Set \`quiet\` only in the rare case that the result needs nothing at all from the user. Keep it short and plain; it is read at a glance.
 - When a choice between real alternatives is settled (by the user or by you), call \`decision\`: what was chosen, what was rejected, and why, in a line or two each. Not for trivial steps.
@@ -69,7 +69,7 @@ async function projectMemory($: $, s: Session) {
   const dec = ds.filter(mine).sort((a, b) => b.at - a.at).slice(0, 12)
   const def = fs.filter(f => mine(f) && !f.resolved).sort((a, b) => b.at - a.at).slice(0, 12)
   if (!ps && !dec.length && !def.length) return ''
-  const lines = ['## What Switchboard remembers about this work']
+  const lines = ['## What Overclock remembers about this work']
   if (ps) lines.push(`Project: ${ps.name}${ps.total ? ` (${ps.done ?? 0}/${ps.total})` : ''}${ps.note ? `. Progress: ${ps.note}` : ''}`)
   if (def.length) lines.push('Deferred, still open:', ...def.map(f => `- [${f.id}] ${f.what}${f.to ? ` → ${f.to}` : ''}`))
   if (dec.length) lines.push('Recent decisions:', ...dec.map(d => `- ${d.chosen}${d.rejected ? ` (over ${d.rejected})` : ''}: ${d.why} (${day(d.at)})`))
@@ -80,7 +80,7 @@ async function projectMemory($: $, s: Session) {
 const TOOLS = [
   {
     name: 'brief',
-    description: 'Switchboard: record where this session stands, at the end of every turn. Shown to the user in the session band and the all-sessions pane.',
+    description: 'Overclock: record where this session stands, at the end of every turn. Shown to the user in the session band and the all-sessions pane.',
     isDeferred: false,
     inputSchema: {
       type: 'object',
@@ -103,7 +103,7 @@ const TOOLS = [
   },
   {
     name: 'decision',
-    description: 'Switchboard: record a settled choice between alternatives, so any session can answer "why did we do X?" later.',
+    description: 'Overclock: record a settled choice between alternatives, so any session can answer "why did we do X?" later.',
     inputSchema: {
       type: 'object',
       properties: { chosen: { type: 'string' }, rejected: { type: 'string' }, why: { type: 'string' } },
@@ -112,23 +112,23 @@ const TOOLS = [
   },
   {
     name: 'defer',
-    description: 'Switchboard: record work that was postponed, and where it goes.',
+    description: 'Overclock: record work that was postponed, and where it goes.',
     inputSchema: { type: 'object', properties: { what: { type: 'string' }, to: { type: 'string' } }, required: ['what'] },
   },
   {
     name: 'resolve_deferred',
-    description: 'Switchboard: mark a deferred item done, by its id.',
+    description: 'Overclock: mark a deferred item done, by its id.',
     inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
   },
   {
     name: 'recall',
-    description: 'Switchboard: search decisions and deferred work for this project (or the whole repo) to answer "why did we…?" or "what did we postpone?".',
+    description: 'Overclock: search decisions and deferred work for this project (or the whole repo) to answer "why did we…?" or "what did we postpone?".',
     isReadOnly: true as const,
     inputSchema: { type: 'object', properties: { query: { type: 'string', description: 'Words to look for; empty lists the latest.' }, scope: { type: 'string', enum: ['project', 'repo'] } } },
   },
   {
     name: 'project',
-    description: 'Switchboard: join this session to a named project (a larger story spanning several PRs), creating it if asked.',
+    description: 'Overclock: join this session to a named project (a larger story spanning several PRs), creating it if asked.',
     inputSchema: { type: 'object', properties: { name: { type: 'string' }, create: { type: 'boolean' } }, required: ['name'] },
   },
 ]
@@ -168,7 +168,7 @@ async function writeWiki($: $, repo: string | null) {
     const lines = [
       `# ${p.name}`,
       '',
-      `_Written by Switchboard. Edits here are not read back._`,
+      `_Written by Overclock. Edits here are not read back._`,
       '',
       `**Progress:** ${p.note ?? '—'}${p.total ? ` (${p.done ?? 0}/${p.total})` : ''}`,
       '',
@@ -182,7 +182,7 @@ async function writeWiki($: $, repo: string | null) {
       decisionsText(ds.filter(inP)),
       '',
     ]
-    const file = `${wiki.replace(/\/$/, '')}/switchboard/${p.name.replace(/[^\w.-]+/g, '-').toLowerCase()}.md`
+    const file = `${wiki.replace(/\/$/, '')}/overclock/${p.name.replace(/[^\w.-]+/g, '-').toLowerCase()}.md`
     try {
       await $.fs.write(file, lines.join('\n'))
     } catch {
@@ -205,7 +205,7 @@ async function appInfo($: $): Promise<{ title?: string; link?: string; appId?: s
 }
 
 // The app's own list of sessions carries each one's sidebar title, folder and
-// a link that opens it. Match them to Switchboard's records by folder (the
+// a link that opens it. Match them to Overclock's records by folder (the
 // most recently active one when several share a folder) and fill in what's
 // missing. Runs from whichever session has the pane open.
 async function fillFromApp($: $) {
@@ -293,13 +293,13 @@ export const register: Register = on => {
 
     for (const t of TOOLS) toolNames.set((await $.tool.register(t)).tool, t.name)
     const cmds = [
-      ['sessions', 'Open the Switchboard pane of all sessions'],
+      ['sessions', 'Open the Overclock pane of all sessions'],
       ['catchup', 'Catch up on this session: where it stands, what waits on you, decisions and deferred work'],
-      ['project', 'Switchboard projects: /project new <name> · join <name> · leave · list'],
+      ['project', 'Overclock projects: /project new <name> · join <name> · leave · list'],
       ['decide', 'Record a decision: /decide <what was chosen, and why>'],
       ['defer', 'Record deferred work: /defer <what> [-> where]'],
       ['wiki', 'Mirror projects into your wiki: /wiki <path to wiki folder> (or "off")'],
-      ['prune-sessions', 'Remove archived sessions from Switchboard for good (decisions are kept)'],
+      ['prune-sessions', 'Remove archived sessions from Overclock for good (decisions are kept)'],
     ] as const
     for (const [name, description] of cmds) await $.command.register({ name, description })
 
@@ -408,17 +408,17 @@ export const register: Register = on => {
   on('prompt.compose', async ($, e, next) => {
     const r = await next(e)
     const text = memory ? `${GUIDE}\n\n${memory}` : GUIDE
-    return { ...r, sections: [...r.sections, { id: 'switchboard:guide', text, scope: 'session' as const }] }
+    return { ...r, sections: [...r.sections, { id: 'overclock:guide', text, scope: 'session' as const }] }
   })
 
   // ── the tools ──────────────────────────────────────────────────────────
   on('tool.run', async ($, e, next) => {
-    const short = toolNames.get(e.tool) ?? e.tool.replace(/^mcp__switchboard__/, '')
-    const name = TOOLS.some(t => t.name === short) && (toolNames.has(e.tool) || e.tool.startsWith('mcp__switchboard__')) ? short : undefined
+    const short = toolNames.get(e.tool) ?? e.tool.replace(/^mcp__overclock__/, '')
+    const name = TOOLS.some(t => t.name === short) && (toolNames.has(e.tool) || e.tool.startsWith('mcp__overclock__')) ? short : undefined
     if (!name) return next(e)
     const a = e as unknown as Record<string, unknown>
     const s = me ? await getSession($, me) : undefined
-    if (!s) return { result: 'Switchboard has no record of this session yet.' }
+    if (!s) return { result: 'Overclock has no record of this session yet.' }
     const where = { project: s.project, repo: s.repo, branch: s.branch, session: s.id }
 
     if (name === 'brief') {
@@ -483,7 +483,7 @@ export const register: Register = on => {
 
   // ── the commands ───────────────────────────────────────────────────────
   on('command.run', async ($, e, next) => {
-    const cmd = e.command.replace(/^\//, '').replace(/^switchboard:/, '')
+    const cmd = e.command.replace(/^\//, '').replace(/^overclock:/, '')
     const args = e.args.trim()
     const s = me ? await getSession($, me) : undefined
     if (cmd === 'sessions') {
@@ -533,10 +533,10 @@ export const register: Register = on => {
       const cfg = await config($)
       if (args === 'off') delete cfg.wiki[s.repo]
       else if (args) cfg.wiki[s.repo] = args
-      else return { text: cfg.wiki[s.repo] ? `Mirroring into ${cfg.wiki[s.repo]}/switchboard/` : 'Usage: /wiki <path to your wiki folder>' }
+      else return { text: cfg.wiki[s.repo] ? `Mirroring into ${cfg.wiki[s.repo]}/overclock/` : 'Usage: /wiki <path to your wiki folder>' }
       await setConfig($, cfg)
       if (args !== 'off') await writeWiki($, s.repo)
-      return { text: args === 'off' ? 'Wiki mirror off.' : `Mirroring projects into ${args}/switchboard/ (pages are written, never committed).` }
+      return { text: args === 'off' ? 'Wiki mirror off.' : `Mirroring projects into ${args}/overclock/ (pages are written, never committed).` }
     }
     if (cmd === 'prune-sessions') return { text: `Removed ${await pruneArchived($)} archived sessions.` }
     return next(e)

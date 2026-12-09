@@ -1,9 +1,9 @@
 {
-  "name": "switchboard",
-  "owner": { "name": "Switchboard" },
+  "name": "overclock",
+  "owner": { "name": "Overclock" },
   "plugins": [
     {
-      "name": "switchboard",
+      "name": "overclock",
       "source": "./",
       "description": "Keeps track of parallel Claude Code sessions: a triage pane, a per-session brief, and a shared memory of decisions and deferred work."
     }
