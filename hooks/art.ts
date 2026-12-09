@@ -90,7 +90,7 @@ export const eye = (waiting: number, stuck: boolean) => {
 export const ticker = (text: string) => {
   const t = esc(text)
   const w = Math.round(text.length * 7)
-  const copy = (x: number) => `<text x="${x}" y="14" class="t" textLength="${w}" lengthAdjust="spacingAndGlyphs">${t}</text>`
+  const copy = (x: number) => `<text x="${x}" y="14" class="t" xml:space="preserve" textLength="${w}" lengthAdjust="spacingAndGlyphs">${t}</text>`
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="20" viewBox="0 0 1000 20" preserveAspectRatio="xMinYMid slice"><style>@keyframes m{from{transform:translateX(0)}to{transform:translateX(-${w}px)}} .m{animation:m ${Math.max(8, w / 45).toFixed(1)}s linear infinite;will-change:transform} .t{font:600 11px ui-monospace,monospace;fill:${C.text}} .l{font:800 10px ui-monospace,monospace;letter-spacing:2px;fill:${C.bg}}</style><rect width="1000" height="20" fill="${C.card}"/><g class="m">${copy(62)}${copy(62 + w)}${w < 1000 ? copy(62 + 2 * w) : ''}</g><rect width="54" height="20" fill="${C.yellow}"/><text x="8" y="14" class="l">LIVE</text></svg>`
 }
 
