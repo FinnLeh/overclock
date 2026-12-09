@@ -227,6 +227,11 @@ async function fillFromApp($: $) {
   }
 }
 
+async function markRunning($: $, id: string) {
+  await patchSession($, id, s => (s.state === 'working' ? s : { ...s, state: 'working', reason: undefined, since: Date.now(), lastActive: Date.now() }))
+  await touch($)
+}
+
 function touch($: $) {
   return update($, tick, n => n + 1)
 }
@@ -361,10 +366,42 @@ export const register: Register = on => {
   // a permission prompt waiting is "needs you" too
   on('classic.Notification', async ($, e, next) => {
     if (me && /permission/i.test(`${e.notification_type} ${e.message}`)) {
+      waitingNow = true
       await patchSession($, me, s => ({ ...s, state: 'need', reason: 'Permission needed', since: Date.now() }))
       await touch($)
     }
     return next(e)
+  })
+
+  // Any turn that starts (a typed prompt, a clicked answer button, a resumed
+  // turn) means the session is running.
+  on('turn.start', async ($, e, next) => {
+    if (me) await markRunning($, me)
+    return next(e)
+  })
+
+  // Answering mid-turn (approving a permission, picking an option Claude
+  // offered) sends no new prompt; the turn just carries on. A question tool
+  // puts the session on "needs you"; any tool call while it waits means
+  // the user answered, so it is running again.
+  let waitingNow = false
+  on('tool.call', async ($, e, next) => {
+    if (!me) return next(e)
+    const asks = /^(AskUserQuestion|ExitPlanMode)$/.test(e.tool)
+    if (asks) {
+      waitingNow = true
+      await patchSession($, me, s => ({ ...s, state: 'need', reason: 'Question for you', since: Date.now() }))
+      await touch($)
+    } else if (waitingNow) {
+      waitingNow = false
+      await markRunning($, me)
+    }
+    const r = await next(e)
+    if (asks) {
+      waitingNow = false
+      await markRunning($, me)
+    }
+    return r
   })
 
   // ── what Claude reads ──────────────────────────────────────────────────
